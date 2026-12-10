@@ -556,7 +556,7 @@ function renderDynamic(){
 /* ---------- roadmap ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4"/></svg>';
 function laneGroups(list){
-  if(S.by==='date')return [{key:'همهٔ اکشن‌ها به ترتیب تاریخ',color:'var(--accent)',items:list}];
+  if(S.by==='date')return list.length?[{key:'همهٔ اکشن‌ها به ترتیب تاریخ',color:'var(--accent)',items:list}]:[];
   if(S.by==='channel'){const keys=[];list.forEach(a=>{const k=a.channel||'بدون کانال';if(!keys.includes(k))keys.push(k)});return keys.map(k=>({key:k,color:chColor(k),items:list.filter(a=>(a.channel||'بدون کانال')===k)}))}
   return streamsList().map(s=>({key:s.name,color:s.color,items:list.filter(a=>a.stream===s.name)})).filter(g=>g.items.length);
 }
