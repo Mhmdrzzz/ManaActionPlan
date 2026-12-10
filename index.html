@@ -229,6 +229,13 @@ input[type=search]{width:200px}
 .bud-total span{display:block;color:var(--muted);font-size:12px}
 .bud-total b{font-size:21px;font-weight:900}
 
+/* Shared medium profiles; status colors remain independent. */
+.cal-item[data-medium]{background:color-mix(in srgb,var(--medium-bg) 80%,#fff)}
+.tcard[data-medium],.wk-item[data-medium]{border-inline-start:4px solid var(--medium);background:color-mix(in srgb,var(--medium-bg) 16%,var(--surface))}
+.tbl tr[data-medium] td{background:color-mix(in srgb,var(--medium-bg) 16%,var(--surface))}
+.tbl tr[data-medium] td:first-child{border-inline-start:4px solid var(--medium)}
+@media(max-width:600px){[aria-label="نوع تقویم"]{display:flex;flex-wrap:wrap;width:100%}[aria-label="نوع تقویم"] button{flex:1;white-space:nowrap}}
+
 /* board + table */
 .board{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
 .col{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:150px;max-height:640px;overflow-y:auto;scrollbar-width:thin}
@@ -390,9 +397,17 @@ const GROUPS=[
 const groupOf=s=>(GROUPS.find(g=>g.s.includes(s))||GROUPS[0]).k;
 const PAL=['#C71D24','#B0440C','#0F9B8E','#E08A00','#2F6FEB','#823E39','#2E9E55','#D2452C','#A1671D','#0E7490'];
 
+const isTwitter=c=>/توییتر|توييتر|twitter|(?:^|\s)x(?:$|\s)/i.test(c.channel||'')||/توییت|توييت|توییتر|tweet|retweet/i.test(c.format||c.type||'');
+const MEDIUMS={twitter:{label:'توییتر',color:'#39749D',bg:'#DDEBF7'},story:{label:'استوری',color:'#B77914',bg:'#FFF1D6'},video:{label:'ویدیو',color:'#8459AF',bg:'#EDE4FA'},post:{label:'پست',color:'#277A50',bg:'#DEF2E6'},collab:{label:'همکاری',color:'#B44C70',bg:'#FCE3EA'},other:{label:'سایر',color:'#687582',bg:'#EDF0F3'}};
+function mediumKey(c){const f=c.format||c.type||'';if(isTwitter(c))return 'twitter';if(/استوری|story/i.test(f))return 'story';if(/ویدیو|ریلز|reel|video|CGI|AI/i.test(f))return 'video';if(/پست|اسلاید|فوتومونتاژ|گرافیک|post/i.test(f))return 'post';if(/اینفلوئنسر|کلب|collab/i.test(f))return 'collab';return 'other'}
+const mediumProfile=c=>MEDIUMS[mediumKey(c)];
+const mediumStyle=c=>{const p=mediumProfile(c);return '--medium:'+p.color+';--medium-bg:'+p.bg};
+const clockMinutes=t=>{const m=enD(t||'').trim().match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):1440};
+const compareCalendar=(a,b)=>(a.n??Infinity)-(b.n??Infinity)||clockMinutes(a.time)-clockMinutes(b.time);
+
 /* ---------- state ---------- */
-const S={actions:null,streams:null,calendar:[],meta:null,live:false,err:null,filter:{stream:'all',status:'all',q:'',scope:'all'},view:'board',sort:{k:'start',d:1},by:'stream',closed:null,showPast:false,calendarKind:'all'};
-try{const v=localStorage.getItem('action-plan-mana-view');if(v==='table'||v==='board')S.view=v}catch(e){}
+const S={actions:null,streams:null,calendar:[],meta:null,live:false,err:null,filter:{stream:'all',status:'all',q:'',scope:'all'},view:'table',sort:{k:'start',d:1},by:'date',closed:null,showPast:true,calendarKind:'all'};
+try{const v=localStorage.getItem('action-plan-mana-view-v5');if(v==='table'||v==='board')S.view=v}catch(e){}
 
 function colorMap(){
   const m=Object.create(null),put=n=>{if(n&&!(n in m))m[n]=PAL[Object.keys(m).length%PAL.length]};
@@ -415,7 +430,7 @@ function filtered(list){
   return list.filter(a=>(f.scope==='all'||actionScope(a)===f.scope)&&(f.stream==='all'||a.stream===f.stream)&&(f.status==='all'||groupOf(a.status)===f.status)&&(!q||[a.id,a.title,a.stream,a.channel,a.type,a.owner,a.note].join(' ').includes(q)));
 }
 const actionScope=a=>a.scope||(/اینفلوئنسر|همکاری|رسانه|روبیکا|اپلیکیشن بله|تبلیغات هوشمند|تبلیغات گسترده/.test([a.title,a.stream].join(' '))?'external':'internal');
-const contentKind=c=>c.kind||(/استوری|story/i.test(c.format||'')?'story':'post');
+const contentKind=c=>isTwitter(c)?'twitter':c.kind||(/استوری|story/i.test(c.format||'')?'story':'post');
 const calendarKey=c=>JSON.stringify([contentKind(c),c.date,c.time,c.channel,c.title]);
 const durOf=a=>a.s!=null?Math.max(1,a.e-a.s+1):1;
 
@@ -484,7 +499,7 @@ function render(){
 
   <section class="card pad" id="sec-road" style="margin-top:20px">
     <div class="h"><h2><i></i>رودمپ</h2>
-      <div class="fgroup"><div class="seg" id="byTog"><button data-by="stream" class="${S.by==='stream'?'on':''}">جریان کار</button><button data-by="channel" class="${S.by==='channel'?'on':''}">کانال</button></div>
+      <div class="fgroup"><div class="seg" id="byTog"><button data-by="date" class="${S.by==='date'?'on':''}">به ترتیب تاریخ</button><button data-by="stream" class="${S.by==='stream'?'on':''}">جریان کار</button><button data-by="channel" class="${S.by==='channel'?'on':''}">کانال</button></div>
       <button class="lnk" id="openAll">باز کردن همه</button><button class="lnk" id="closeAll">بستن همه</button></div></div>
     <div id="gantt"></div>
     <div class="legend">${GROUPS.map(g=>`<span><i style="background:${g.c}"></i>${g.t}</span>`).join('')}<span><i style="background:var(--yel);transform:rotate(45deg)"></i>نقطه‌ی عطف</span><span><i style="background:var(--pink);width:2px"></i>امروز</span></div>
@@ -523,24 +538,25 @@ function renderDynamic(){
   renderCal(T);
   const w1=satOf(T),w2=w1+7;
   $('wk1').textContent=`${fmtDay(w1)} تا ${fmtDay(w1+6)}`;$('wk2').textContent=`${fmtDay(w2)} تا ${fmtDay(w2+6)}`;
-  const wk=ws=>{const l=list.filter(a=>a.s!=null&&a.s<=ws+6&&a.e>=ws).sort((a,b)=>a.s-b.s);return l.length?l.map(a=>`<div class="wk-item" data-id="${esc(a.id)}"><span class="stp" style="background:${stColor(a.status)}"></span><div><div class="tt">${esc(a.title)}</div><div class="mt">${esc(a.stream)}${SEP}${fmtDay(a.s)}${a.e!==a.s?' تا '+fmtDay(a.e):''}</div></div><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status||'—')}</span></div>`).join(''):'<div class="empty">اکشنی در این بازه نیست</div>'};
+  const wk=ws=>{const l=list.filter(a=>a.s!=null&&a.s<=ws+6&&a.e>=ws).sort((a,b)=>a.s-b.s);return l.length?l.map(a=>`<div class="wk-item" data-medium="${mediumKey(a)}" style="${mediumStyle(a)}" data-id="${esc(a.id)}"><span class="stp" style="background:${stColor(a.status)}"></span><div><div class="tt">${esc(a.title)}</div><div class="mt">${esc(a.stream)}${SEP}${fmtDay(a.s)}${a.e!==a.s?' تا '+fmtDay(a.e):''}</div></div><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status||'—')}</span></div>`).join(''):'<div class="empty">اکشنی در این بازه نیست</div>'};
   $('thisWeek').innerHTML=wk(w1);$('nextWeek').innerHTML=wk(w2);
   const el=$('acts');
   if(!list.length){el.innerHTML='<div class="empty">با این فیلترها اکشنی پیدا نشد</div>';return}
   if(S.view==='board'){
-    el.innerHTML=`<div class="board">${GROUPS.map(g=>{const l=list.filter(a=>groupOf(a.status)===g.k).sort((a,b)=>(a.s??1e9)-(b.s??1e9));return`<div class="col"><h3><span class="lb"><i style="background:${g.c}"></i>${g.t}</span><span class="n">${fa(l.length)}</span></h3>${l.map(a=>`<div class="tcard" data-id="${esc(a.id)}" style="--c:${stColor(a.status)}"><div class="tt">${esc(a.title)}</div><div class="sm">${esc(a.stream)}</div>${g.s.length>1?`<div style="margin-top:7px"><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status)}</span></div>`:''}<div class="mt"><span>${a.s!=null?fmtDay(a.s):'بدون تاریخ'}</span><span>${pct(a.p)}</span></div><div class="mini"><i style="width:${a.p}%"></i></div></div>`).join('')}</div>`}).join('')}</div>`;
+    el.innerHTML=`<div class="board">${GROUPS.map(g=>{const l=list.filter(a=>groupOf(a.status)===g.k).sort((a,b)=>(a.s??1e9)-(b.s??1e9));return`<div class="col"><h3><span class="lb"><i style="background:${g.c}"></i>${g.t}</span><span class="n">${fa(l.length)}</span></h3>${l.map(a=>`<div class="tcard" data-medium="${mediumKey(a)}" data-id="${esc(a.id)}" style="--c:${stColor(a.status)};${mediumStyle(a)}"><div class="tt">${esc(a.title)}</div><div class="sm">${esc(a.stream)}</div>${g.s.length>1?`<div style="margin-top:7px"><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status)}</span></div>`:''}<div class="mt"><span>${a.s!=null?fmtDay(a.s):'بدون تاریخ'}</span><span>${pct(a.p)}</span></div><div class="mini"><i style="width:${a.p}%"></i></div></div>`).join('')}</div>`}).join('')}</div>`;
   }else{
     const k=S.sort.k,d=S.sort.d;
     const key={id:a=>a.id,title:a=>a.title,stream:a=>a.stream,channel:a=>a.channel,start:a=>a.s??1e9,status:a=>GROUPS.findIndex(g=>g.k===groupOf(a.status)),p:a=>a.p,bud:a=>a.bud??-1,rec:a=>a.rec??-1,sp:a=>a.sp??-1}[k]||(a=>a.s);
     const l=list.slice().sort((a,b)=>{const x=key(a),y=key(b);return(x>y?1:x<y?-1:0)*d});
     const cols=[['id','شناسه'],['title','عنوان'],['stream','جریان کار'],['channel','کانال'],['start','بازه'],['status','وضعیت'],['p','پیشرفت']].concat(showBud?[['bud','مصوب'],['rec','دریافتی'],['sp','هزینه‌کرد']]:[]);
-    el.innerHTML=`<div class="tbl"><table><thead><tr>${cols.map(c=>`<th data-sort="${c[0]}">${c[1]}${k===c[0]?(d>0?' ▴':' ▾'):''}</th>`).join('')}</tr></thead><tbody>${l.map(a=>`<tr data-id="${esc(a.id)}"><td class="num" dir="ltr" style="text-align:right">${esc(a.id)}</td><td>${esc(a.title)}</td><td>${esc(a.stream)}</td><td>${esc(a.channel)}</td><td>${a.s!=null?fmtDay(a.s)+(a.e!==a.s?' تا '+fmtDay(a.e):''):'—'}</td><td><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status||'—')}</span></td><td><div class="prog"><div class="bar"><i style="width:${a.p}%"></i></div>${pct(a.p)}</div></td>${showBud?`<td class="num">${a.bud!=null?money(a.bud):'—'}</td><td class="num">${a.rec!=null?money(a.rec):'—'}</td><td class="num">${a.sp!=null?money(a.sp):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML=`<div class="tbl"><table><thead><tr>${cols.map(c=>`<th data-sort="${c[0]}">${c[1]}${k===c[0]?(d>0?' ▴':' ▾'):''}</th>`).join('')}</tr></thead><tbody>${l.map(a=>`<tr data-medium="${mediumKey(a)}" style="${mediumStyle(a)}" data-id="${esc(a.id)}"><td class="num" dir="ltr" style="text-align:right">${esc(a.id)}</td><td>${esc(a.title)}</td><td>${esc(a.stream)}</td><td>${esc(a.channel)}</td><td>${a.s!=null?fmtDay(a.s)+(a.e!==a.s?' تا '+fmtDay(a.e):''):'—'}</td><td><span class="pill" style="--c:${stColor(a.status)}">${esc(a.status||'—')}</span></td><td><div class="prog"><div class="bar"><i style="width:${a.p}%"></i></div>${pct(a.p)}</div></td>${showBud?`<td class="num">${a.bud!=null?money(a.bud):'—'}</td><td class="num">${a.rec!=null?money(a.rec):'—'}</td><td class="num">${a.sp!=null?money(a.sp):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
   }
 }
 
 /* ---------- roadmap ---------- */
 const CHEV='<svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4"/></svg>';
 function laneGroups(list){
+  if(S.by==='date')return [{key:'همهٔ اکشن‌ها به ترتیب تاریخ',color:'var(--accent)',items:list}];
   if(S.by==='channel'){const keys=[];list.forEach(a=>{const k=a.channel||'بدون کانال';if(!keys.includes(k))keys.push(k)});return keys.map(k=>({key:k,color:chColor(k),items:list.filter(a=>(a.channel||'بدون کانال')===k)}))}
   return streamsList().map(s=>({key:s.name,color:s.color,items:list.filter(a=>a.stream===s.name)})).filter(g=>g.items.length);
 }
@@ -583,21 +599,21 @@ function renderGantt(list,m,T){
 function renderCal(T){
   const el=$('cal');
   const q=S.filter.q.trim();
-  const toggles='<div class="seg" aria-label="نوع تقویم">'+[['all','همهٔ محتواها'],['post','پست‌ها'],['story','استوری‌ها']].map(([key,label])=>`<button data-calendar-kind="${key}" class="${S.calendarKind===key?'on':''}">${label}</button>`).join('')+'</div>';
+  const toggles='<div class="seg" aria-label="نوع تقویم">'+[['all','همهٔ محتواها'],['post','پست‌ها'],['story','استوری‌ها'],['twitter','توییتر']].map(([key,label])=>`<button data-calendar-kind="${key}" class="${S.calendarKind===key?'on':''}">${label}</button>`).join('')+'</div>';
   const bindKinds=()=>el.querySelectorAll('[data-calendar-kind]').forEach(button=>button.onclick=()=>{S.calendarKind=button.dataset.calendarKind;renderCal(todayN())});
-  const items=(S.calendar||[]).map(c=>({...c,n:jday(c.date)})).filter(c=>c.n!=null&&(S.calendarKind==='all'||contentKind(c)===S.calendarKind)&&(!q||[c.title,c.desc,c.channel,c.format,c.caption,c.reshare].join(' ').includes(q))).sort((a,b)=>a.n-b.n||String(a.time).localeCompare(String(b.time)));
+  const items=(S.calendar||[]).map(c=>({...c,n:jday(c.date)})).filter(c=>c.n!=null&&(S.calendarKind==='all'||contentKind(c)===S.calendarKind)&&(!q||[c.title,c.desc,c.channel,c.format,c.caption,c.reshare].join(' ').includes(q))).sort(compareCalendar);
   const past=items.filter(c=>c.n<T),up=items.filter(c=>c.n>=T);
   const show=(S.showPast||!up.length)?items:up;
-  const chans=[...new Set(items.map(c=>c.channel||'سایر'))];
-  let h=toggles+`<div class="cal-head"><div><h2>تقویم محتوا</h2><div class="sub">${fa(items.length)} محتوا در ${fa(new Set(items.map(c=>c.n)).size)} روز</div></div><div class="cal-legend">${chans.map(c=>`<span><i style="background:${chColor(c)}"></i>${esc(c)}</span>`).join('')}</div></div>`;
-  if(!items.length){el.innerHTML=h+'<div class="cal-empty">هنوز محتوایی در تقویم ثبت نشده</div>';bindKinds();return}
+  const mediums=[...new Set(items.map(mediumKey))];
+  let h=toggles+`<div class="cal-head"><div><h2>تقویم محتوا</h2><div class="sub">${fa(items.length)} محتوا در ${fa(new Set(items.map(c=>c.n)).size)} روز${SEP}به ترتیب تاریخ و ساعت</div></div><div class="cal-legend">${mediums.map(k=>`<span><i style="background:${MEDIUMS[k].color}"></i>${MEDIUMS[k].label}</span>`).join('')}</div></div>`;
+  if(!items.length){el.innerHTML=h+'<div class="cal-empty">'+(S.calendarKind==='twitter'?'هنوز محتوای توییتر ثبت نشده':'هنوز محتوایی در تقویم ثبت نشده')+'</div>';bindKinds();return}
   if(past.length&&up.length)h+=`<div class="cal-more" style="margin-top:14px"><button id="pastTog">${S.showPast?'پنهان کردن روزهای گذشته':`نمایش روزهای گذشته (${fa(new Set(past.map(c=>c.n)).size)} روز)`}</button></div>`;
   let lastMonth='',days={};h+='<div class="cal-days">';
   show.forEach(c=>{(days[c.n]=days[c.n]||[]).push(c)});
   Object.keys(days).map(Number).sort((a,b)=>a-b).forEach(n=>{
     const[y,mo,d]=dayJ(n),mk=y+'-'+mo;
     if(mk!==lastMonth){lastMonth=mk;const cntM=show.filter(c=>{const j=dayJ(c.n);return j[0]===y&&j[1]===mo}).length;h+=`<div class="cal-month">${MONTHS[mo-1]} ${faD(y)} <small>${fa(cntM)} محتوا</small></div>`}
-    h+=`<div class="cal-day ${n===T?'today':n<T?'past':''}"><div class="cal-date"><b>${fa(d)}</b><div><span>${WD[wday(n)]}</span><small>${MONTHS[mo-1]}${days[n].length>1?SEP+fa(days[n].length)+' محتوا':''}</small></div>${n===T?'<em>امروز</em>':''}</div><div class="cal-items">${days[n].map(c=>{const col=chColor(c.channel||'سایر');return`<div class="cal-item" data-cal="${esc(calendarKey(c))}" style="--c:${col}"><div class="meta"><span class="ch"><i></i>${esc(c.channel||'سایر')}</span>${c.format?`<span class="fm">${esc(c.format)}</span>`:''}${c.time?`<span class="tm">${esc(faD(c.time))}</span>`:''}</div><h4>${esc(c.title)}</h4>${c.desc?`<p>${esc(c.desc)}</p>`:''}${c.status?`<span class="pill" style="--c:${stColor(c.status)}">${esc(c.status)}</span>`:''}</div>`}).join('')}</div></div>`;
+    h+=`<div class="cal-day ${n===T?'today':n<T?'past':''}"><div class="cal-date"><b>${fa(d)}</b><div><span>${WD[wday(n)]}</span><small>${MONTHS[mo-1]}${days[n].length>1?SEP+fa(days[n].length)+' محتوا':''}</small></div>${n===T?'<em>امروز</em>':''}</div><div class="cal-items">${days[n].map(c=>{const col=mediumProfile(c).color;return`<div class="cal-item" data-medium="${mediumKey(c)}" data-cal="${esc(calendarKey(c))}" style="--c:${col};${mediumStyle(c)}"><div class="meta"><span class="ch"><i></i>${esc(c.channel||'سایر')}</span>${c.format?`<span class="fm">${esc(c.format)}</span>`:''}${c.time?`<span class="tm">${esc(faD(c.time))}</span>`:''}</div><h4>${esc(c.title)}</h4>${c.desc?`<p>${esc(c.desc)}</p>`:''}${c.status?`<span class="pill" style="--c:${stColor(c.status)}">${esc(c.status)}</span>`:''}</div>`}).join('')}</div></div>`;
   });
   h+='</div>';el.innerHTML=h;bindKinds();
   const pt=$('pastTog');if(pt)pt.onclick=()=>{S.showPast=!S.showPast;renderCal(todayN())};
@@ -610,7 +626,7 @@ function bind(){
   $('fStatus').onchange=e=>{S.filter.status=e.target.value;renderDynamic()};
   let qt;$('fQ').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{S.filter.q=e.target.value;renderDynamic()},160)};
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView({behavior:'smooth'}));
-  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{S.view=b.dataset.view;try{localStorage.setItem('action-plan-mana-view',S.view)}catch(e){};document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x===b));renderDynamic()});
+  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{S.view=b.dataset.view;try{localStorage.setItem('action-plan-mana-view-v5',S.view)}catch(e){};document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x===b));renderDynamic()});
   document.querySelectorAll('[data-by]').forEach(b=>b.onclick=()=>{S.by=b.dataset.by;S.closed=null;document.querySelectorAll('[data-by]').forEach(x=>x.classList.toggle('on',x===b));renderDynamic()});
   $('openAll').onclick=()=>{S.closed=new Set();renderDynamic()};
   $('closeAll').onclick=()=>{S.closed=new Set(laneGroups(filtered(visActions()).filter(a=>a.s!=null)).map(g=>g.key));renderDynamic()};
@@ -649,7 +665,7 @@ function openDrawer(id){
 }
 function openCal(key){
   const c=(S.calendar||[]).find(x=>calendarKey(x)===key);if(!c)return;const n=jday(c.date);const link=/^https?:\/\//i.test(c.link||'')?c.link:null;
-  showDrawer(`<div class="eyebrow" style="color:${chColor(c.channel||'سایر')}">${esc(c.channel||'')}${c.format?SEP+esc(c.format):''}</div><h3>${esc(c.title)}</h3>
+  showDrawer(`<div class="eyebrow" style="color:${mediumProfile(c).color}">${esc(c.channel||'')}${c.format?SEP+esc(c.format):''}</div><h3>${esc(c.title)}</h3>
     ${c.status?`<span class="pill" style="--c:${stColor(c.status)}">${esc(c.status)}</span>`:''}
     <div class="dgrid"><div><span>تاریخ انتشار</span><b>${WD[wday(n)]} ${fmtDay(n)}</b></div><div><span>ساعت</span><b>${c.time?esc(faD(c.time)):'—'}</b></div></div>
     ${c.caption?`<div class="dnote" style="white-space:pre-wrap"><b>Caption</b><p>${esc(c.caption)}</p></div>`:''}${c.reshare?`<div class="dnote"><b>Reshare</b><p>${esc(c.reshare)}</p></div>`:''}${c.desc?`<div class="dnote">${esc(c.desc)}</div>`:''}${link?`<p style="margin-top:16px"><a href="${esc(link)}" target="_blank" rel="noopener">مشاهده‌ی محتوا ↗</a></p>`:''}`);
